@@ -91,38 +91,54 @@ min         0.000000       0.000000       0.000000       0.000000
 max        39.000000       6.000000      50.000000      64.966667
 
 Team Statistics
-    GAME_ID   HOME  PERIOD   FTA    PF   FGA
-0  20400001  False  normal  22.0  24.0  71.0
-1  20400001   True  normal  25.0  22.0  72.0
-2  20400002  False  normal  30.0  19.0  87.0
-3  20400002   True  normal  23.0  23.0  81.0
-4  20400003  False  normal  21.0  21.0  88.0
+    GAME_ID   HOME  PERIOD  GAME_TYPE   FTA    PF   FGA
+0  20400001  False  normal          2  22.0  24.0  71.0
+1  20400001   True  normal          2  25.0  22.0  72.0
+2  20400002  False  normal          2  30.0  19.0  87.0
+3  20400002   True  normal          2  23.0  23.0  81.0
+4  20400003  False  normal          2  21.0  21.0  88.0
 
 Game Differences
-    GAME_ID  PERIOD  HOME_FTA  ...  FTA_DIFF  FGA_DIFF  PF_DIFF
-0  20400001  normal      25.0  ...       3.0       1.0     -2.0
-1  20400002  normal      23.0  ...      -7.0      -6.0      4.0
-2  20400003  normal      30.0  ...       9.0     -18.0      1.0
-3  20400004  normal      26.0  ...       2.0       6.0     -6.0
-4  20400005  normal      18.0  ...      -2.0      -5.0     -2.0
+    GAME_ID  PERIOD  GAME_TYPE  HOME_FTA  ...  AWAY_FGA  FTA_DIFF  FGA_DIFF  PF_DIFF
+0  20400001  normal          2      25.0  ...      71.0       3.0       1.0     -2.0
+1  20400002  normal          2      23.0  ...      87.0      -7.0      -6.0      4.0
+2  20400003  normal          2      30.0  ...      88.0       9.0     -18.0      1.0
+3  20400004  normal          2      26.0  ...      71.0       2.0       6.0     -6.0
+4  20400005  normal          2      18.0  ...      97.0      -2.0      -5.0     -2.0
 
-[5 rows x 11 columns]
+[5 rows x 12 columns]
 
 Average Differences by Period
-            FTA_DIFF                   ... PF_DIFF                 
-                mean median       std  ...  median       std  count
-PERIOD                                 ...                         
-bubble      0.543860    1.0  9.743903  ...     0.0  5.053093    171
-covid_2021  0.787124    1.0  8.695854  ...     0.0  4.896147   1165
-normal      1.091001    1.0  9.477106  ...    -1.0  5.158626  20780
+            FTA_DIFF                          ...  FGA_DIFF                        
+                mean median       std  count  ...      mean median       std  count
+PERIOD                                        ...                                  
+bubble      0.543860    1.0  9.743903    171  ... -0.035088    0.0  9.105199    171
+covid_2021  0.787124    1.0  8.695854   1165  ... -0.479828    0.0  8.560517   1165
+normal      1.091001    1.0  9.477106  20780  ...  0.053802    0.0  8.996307  20780
 
-[3 rows x 8 columns]
+[3 rows x 12 columns]
 
 Normality Check
 normal FTA Histogram Sample Size:  20780
 covid_2021 FTA Histogram Sample Size:  1165
 bubble FTA Histogram Sample Size:  171
 
-Paired T-test
-T-statistic: 16.86912259155969
-P-value: 1.8936038724032594e-63
+Formal Test: one-sample t-tests (normal period only, H0: mean difference = 0, Holm-corrected)
+     GAME_TYPE   metric     n  mean_diff     t_stat      p_value       p_holm  reject_H0
+regular season FTA_DIFF 19439   1.014095  14.907361 5.576137e-50 2.788068e-49       True
+regular season  PF_DIFF 19439  -0.693040 -18.664863 4.511450e-77 2.706870e-76       True
+regular season FGA_DIFF 19439   0.036319   0.562454 5.738134e-01 5.738134e-01      False
+      playoffs FTA_DIFF  1341   2.205817   8.684324 1.088939e-17 3.266818e-17       True
+      playoffs  PF_DIFF  1341  -1.293065  -9.756770 8.974462e-22 3.589785e-21       True
+      playoffs FGA_DIFF  1341   0.307233   1.264121 2.064064e-01 4.128128e-01      False
+
+Period Comparison: Welch t-tests vs. normal period (p_less: one-sided, H0: not smaller than normal)
+     GAME_TYPE   metric     period  n_period  n_normal  mean_diff  sd_ratio  levene_p   welch_t  welch_p   p_less  p_less_holm
+regular season FTA_DIFF covid_2021      1080     19439  -0.215021  0.917879  0.000344 -0.786186 0.431910 0.215955     1.000000
+regular season FTA_DIFF     bubble        88     19439  -0.991368  1.069031  0.589110 -0.915404 0.362490 0.181245     1.000000
+regular season  PF_DIFF covid_2021      1080     19439   0.362484  0.951071  0.016342  2.348409 0.019013 0.990493     1.000000
+regular season  PF_DIFF     bubble        88     19439   0.147585  1.023356  0.508956  0.260766 0.794884 0.602558     1.000000
+      playoffs FTA_DIFF covid_2021        85      1341  -1.570522  0.926753  0.440341 -1.620989 0.108272 0.054136     0.433089
+      playoffs FTA_DIFF     bubble        83      1341  -1.109431  1.003724  0.866494 -1.050825 0.296080 0.148040     1.000000
+      playoffs  PF_DIFF covid_2021        85      1341   0.669535  0.937779  0.975504  1.309909 0.193336 0.903332     1.000000
+      playoffs  PF_DIFF     bubble        83      1341   0.823185  0.991493  0.646480  1.511679 0.134020 0.932990     1.000000

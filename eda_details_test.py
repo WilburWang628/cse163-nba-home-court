@@ -6,14 +6,18 @@ Plotting functions and functions that only format text are not tested.
 """
 
 import pandas as pd
+import math
 
-from eda_details import (aggregate_team_stats, calculate_differences)
+from eda_details import (aggregate_team_stats, calculate_differences,
+                         welch_tests, t_ci, formal_tests)
+
 
 TEST_DATA = pd.DataFrame({
     'GAME_ID': [1, 1, 1, 1, 2, 2],
     'HOME': [True, True, False, False, True, False],
     'PERIOD': ['normal', 'normal', 'normal', 'normal',
                'covid_2021', 'covid_2021'],
+    'GAME_TYPE': [2, 2, 2, 2, 4, 4],
     'FTA': [5, 3, 6, 4, 7, 5],
     'PF': [2, 1, 3, 2, 4, 3],
     'FGA': [10, 8, 12, 9, 15, 11]
@@ -29,8 +33,7 @@ def test_aggregate():
 
     assert len(result) == 4
     assert list(result.columns) == [
-        'GAME_ID', 'HOME', 'PERIOD', 'FTA', 'PF', 'FGA'
-    ]
+        'GAME_ID', 'HOME', 'PERIOD', 'GAME_TYPE', 'FTA', 'PF', 'FGA']
 
     home = result[(result['GAME_ID'] == 1) & result['HOME']]
     assert home['FTA'].loc[home.index[0]] == 8
@@ -54,9 +57,124 @@ def test_diff():
     assert game1['FGA_DIFF'].loc[game1.index[0]] == -3
 
 
+def make_period_games():
+    """
+    Returns a DataFrame of games built from TEST_DATA: the same six
+    games for each period, once as regular season (GAME_TYPE 2) and once
+    as playoffs (GAME_TYPE 4), so both game types have identical,
+    hand-checkable results. HOME_TEAM_WINS is 1 when POINT_DIFF > 0.
+    """
+    diffs_by_period = {
+        'normal': [1, 3, 5],
+        'bubble': [0, 1, 2],
+        'covid_2021': [4, 6, 8],
+    }
+    rows = []
+    for game_type in [2, 4]:
+        for period, diffs in diffs_by_period.items():
+            for diff in diffs:
+                rows.append({"PERIOD": period, "GAME_TYPE": game_type,
+                             "FTA_DIFF": diff,
+                             "PF_DIFF": diff})
+    return pd.DataFrame(rows)
+
+
+def is_close(a, b, tol=1e-6):
+    """
+    Returns True if numbers a and b differ by at most tol.
+    """
+    return abs(a - b) <= tol
+
+
+def test_welch_tests():
+    """
+    Uses make_period_games. bubble vs normal: means 0 and 2, variances
+    4 and 56/3, so t = (0 - 2) / sqrt(4/4 + (56/3)/4) = -0.8402 and the
+    sd ratio is 2 / sqrt(56/3). covid vs normal: covid variance 44/3,
+    so t = -2 / sqrt((44/3)/4 + (56/3)/4) = -2 / sqrt(100/12) = -0.6928.
+    """
+    result = welch_tests(make_period_games())
+    regular = result[(result["GAME_TYPE"] == 'regular season')
+                     & (result['metric'] == 'FTA_DIFF')].set_index("period")
+
+    bubble = regular.loc["bubble"]
+    assert is_close(bubble["mean_diff"], -2.0)
+    assert is_close(bubble["welch_t"], -2 / math.sqrt(5 / 3))
+    assert is_close(bubble["sd_ratio"], 0.5)
+
+    covid = regular.loc["covid_2021"]
+    assert is_close(covid["welch_t"], 3 / math.sqrt(8 / 3))
+    assert 0 <= bubble["levene_p"] <= 1
+    assert 0 <= bubble["p_less"] <= 1
+
+
+def test_t_ci():
+    """
+    For [1, 2, 3, 4, 5]: mean 3, variance 2.5, n 5, so the half-width is
+    2.776445 (t critical value, 4 df) * sqrt(2.5 / 5).
+    """
+    low, high = t_ci([1, 2, 3, 4, 5])
+    half = 2.776445 * math.sqrt(0.5)
+    assert is_close(low, 3 - half, tol=1e-4)
+    assert is_close(high, 3 + half, tol=1e-4)
+
+
+def make_formal_games():
+    """
+    Returns 5 normal games per GAME_TYPE, plus bubble games with huge
+    differences that formal_tests must ignore.
+    """
+    normal = {
+        2: {'FTA_DIFF': [1, 2, 3, 4, 5],
+            'PF_DIFF': [-2, -1, 0, 1, 2],
+            'FGA_DIFF': [3, 3, 3, 3, 4]},
+        4: {'FTA_DIFF': [2, 4, 6, 8, 10],
+            'PF_DIFF': [-2, -1, 0, 1, 2],
+            'FGA_DIFF': [-2, -1, 0, 1, 2]},
+    }
+    rows = []
+    for game_type, cols in normal.items():
+        for i in range(5):
+            rows.append({'PERIOD': 'normal', 'GAME_TYPE': game_type,
+                         'FTA_DIFF': cols['FTA_DIFF'][i],
+                         'PF_DIFF': cols['PF_DIFF'][i],
+                         'FGA_DIFF': cols['FGA_DIFF'][i]})
+            rows.append({'PERIOD': 'bubble', 'GAME_TYPE': game_type,
+                         'FTA_DIFF': 100, 'PF_DIFF': 100,
+                         'FGA_DIFF': 100})
+    return pd.DataFrame(rows)
+
+
+def test_formal_tests():
+    """
+    Regular FTA [1..5]: mean 3, t = 3 / sqrt(0.5).
+    Regular FGA [3, 3, 3, 3, 4]: mean 3.2, se 0.2, t = 16.
+    Regular PF [-2..2]: mean 0, so t = 0 and p = 1.
+    Holm multiplies the smallest p-value (regular FGA) by 6 tests.
+    """
+    out = formal_tests(make_formal_games())
+    assert len(out) == 6
+
+    out = out.set_index(['GAME_TYPE', 'metric'])
+    fta = out.loc[('regular season', 'FTA_DIFF')]
+    assert is_close(fta['t_stat'], 3 / math.sqrt(0.5))
+
+    fga = out.loc[('regular season', 'FGA_DIFF')]
+    assert is_close(fga['t_stat'], 16.0)
+    assert is_close(fga['p_holm'], 6 * fga['p_value'])
+
+    pf = out.loc[('regular season', 'PF_DIFF')]
+    assert is_close(pf['t_stat'], 0.0)
+    assert is_close(pf['p_value'], 1.0)
+
+
 def main():
     test_aggregate()
     test_diff()
+    test_formal_tests()
+    test_t_ci()
+    test_welch_tests()
+
     print("All tests passed.")
 
 
