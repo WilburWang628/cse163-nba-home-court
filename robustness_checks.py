@@ -16,8 +16,12 @@ validity_checks.py:
 4. Power: how likely each RQ2 comparison was to detect the observed
    difference, the smallest difference it could detect with 80% power,
    and how many games would be needed.
+5. RQ2, 2020-21 season: is its low regular-season home win rate an
+   effect of the missing fans, or just the long-run decline from RQ1?
+   Compares it with the neighbouring seasons (2018-19 and 2021-22) and
+   with the logistic trend's prediction for that season.
 
-Writes results/robustness_checks.txt and figures/fig6.
+Writes results/robustness_checks.txt, figures/fig6 and figures/fig15.
 """
 
 import os
@@ -30,7 +34,8 @@ from matplotlib.ticker import MaxNLocator, MultipleLocator, PercentFormatter
 from scipy import optimize, stats
 from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.power import NormalIndPower
-from statsmodels.stats.proportion import proportion_effectsize
+from statsmodels.stats.proportion import (proportion_effectsize,
+                                          proportions_ztest)
 
 from clean import load_games, clean_games
 from eda_games import (set_plot_style, win_rate_table, PERIOD_COLORS,
@@ -48,6 +53,16 @@ TARGET_POWER = 0.8
 # Largest period size tried when searching for the games needed.
 MAX_GAMES = 1e6
 INFLUENTIAL_SEASON = 2021
+
+COVID_FIGURE_PATH = "figures/fig15_rq2_covid_vs_trend.png"
+COVID_PERIOD = "covid_2021"
+# SEASON 2020 is the 2020-21 season (few or no fans).
+COVID_SEASON = 2020
+# 2018-19 (last full season before COVID) and 2021-22 (fans back).
+NEIGHBOR_SEASONS = [2018, 2021]
+# Trend versions: name -> last season used in the fit (None = all).
+TREND_VERSIONS = {"(a) all normal seasons": None,
+                  "(b) 2004-2018 only": 2018}
 OUTCOMES = ["HOME_TEAM_WINS", "POINT_DIFF"]
 
 
@@ -482,11 +497,186 @@ def power_section(table):
     ])
 
 
+# ------------------------------------- 5. 2020-21: no fans or trend?
+
+
+def adjacent_season_tests(regular, neighbor_seasons=NEIGHBOR_SEASONS):
+    """
+    Compares the home win rate of the COVID_PERIOD games in regular (one
+    row per regular-season game) with each season in neighbor_seasons,
+    using a two-sided two-proportion z-test. Returns one row per
+    neighbouring season with both groups' sizes, home wins and rates,
+    the difference (COVID minus neighbour), z and the p-value.
+    """
+    covid = regular.loc[regular["PERIOD"] == COVID_PERIOD, "HOME_TEAM_WINS"]
+    rows = []
+    for season in neighbor_seasons:
+        other = regular.loc[(regular["SEASON"] == season)
+                            & (regular["PERIOD"] != COVID_PERIOD),
+                            "HOME_TEAM_WINS"]
+        counts = [covid.sum(), other.sum()]
+        sizes = [len(covid), len(other)]
+        z, p = proportions_ztest(counts, sizes)
+        rows.append({"compared_with": season,
+                     "n_covid": sizes[0], "wins_covid": counts[0],
+                     "rate_covid": counts[0] / sizes[0],
+                     "n_other": sizes[1], "wins_other": counts[1],
+                     "rate_other": counts[1] / sizes[1],
+                     "diff": counts[0] / sizes[0] - counts[1] / sizes[1],
+                     "z": z, "p_value": p})
+    return pd.DataFrame(rows)
+
+
+def predict_home_rate(result, first_season, season):
+    """
+    Returns the home win rate that a logistic_trend result predicts for
+    season, where first_season is the first season of the games the
+    model was fitted on (SEASON_FROM_START = 0).
+    """
+    grid = pd.DataFrame({"SEASON_FROM_START": [season - first_season]})
+    return float(np.asarray(result.predict(grid))[0])
+
+
+def trend_fits(normal_regular, versions=TREND_VERSIONS):
+    """
+    Fits logistic_trend on normal_regular once per entry of versions
+    (name -> last season to include, None for all seasons). Returns a
+    dict name -> (fitted result, first season of the fitted games,
+    number of seasons used).
+    """
+    fits = {}
+    for name, last in versions.items():
+        games = normal_regular
+        if last is not None:
+            games = games[games["SEASON"] <= last]
+        fits[name] = (logistic_trend(games), games["SEASON"].min(),
+                      games["SEASON"].nunique())
+    return fits
+
+
+def trend_prediction_tests(fits, covid_wins, covid_games,
+                           season=COVID_SEASON):
+    """
+    For each fitted trend in fits (from trend_fits), predicts the home
+    win rate for season and tests whether the observed covid_wins out of
+    covid_games equal that prediction with a two-sided exact binomial
+    test. Returns one row per trend version. The test treats the
+    predicted rate as known, so it ignores the trend's own uncertainty.
+    """
+    rows = []
+    for name, (result, first, n_seasons) in fits.items():
+        predicted = predict_home_rate(result, first, season)
+        test = stats.binomtest(int(covid_wins), int(covid_games),
+                               predicted)
+        rows.append({"trend": name, "seasons_in_fit": n_seasons,
+                     "predicted_rate": predicted,
+                     "observed_rate": covid_wins / covid_games,
+                     "diff": covid_wins / covid_games - predicted,
+                     "expected_wins": predicted * covid_games,
+                     "observed_wins": int(covid_wins),
+                     "binom_p": test.pvalue})
+    return pd.DataFrame(rows)
+
+
+def covid_trend_section(adjacent, predictions):
+    """
+    Returns text reporting the 2020-21 comparisons with the neighbouring
+    seasons and with the trend predictions, plus a short interpretation
+    driven by the p-values.
+    """
+    def verdict(p_value):
+        return "significant" if p_value < ALPHA else "not significant"
+
+    lines = [
+        "5. RQ2: is the 2020-21 drop an effect of missing fans or the "
+        "long-run decline? (regular season only)",
+        "The 2020-21 season (PERIOD covid_2021, few or no fans) had a "
+        "lower home win rate than the normal-season average, but RQ1 "
+        "found a long-run decline and the 2021-22 season (fans back) was "
+        "just as low. Two checks separate the explanations.",
+        "",
+        "a) Two-proportion z-tests: 2020-21 vs each neighbouring season "
+        "(two-sided)",
+        adjacent.to_string(index=False, float_format="{:.4g}".format),
+        "",
+        "b) Logistic trend prediction for 2020-21, tested with an exact "
+        "binomial test (two-sided). The test treats the predicted rate "
+        "as exact, so its p-value is somewhat too small.",
+        predictions.to_string(index=False, float_format="{:.4g}".format),
+        "",
+        "Interpretation:",
+    ]
+    for _, row in adjacent.iterrows():
+        lines.append(
+            f"- 2020-21 vs {int(row['compared_with'])}: "
+            f"{row['rate_covid']:.2%} vs {row['rate_other']:.2%} "
+            f"(difference {row['diff'] * 100:+.2f} points, "
+            f"p = {row['p_value']:.3g}, {verdict(row['p_value'])}).")
+    for _, row in predictions.iterrows():
+        lines.append(
+            f"- Trend {row['trend']}: predicted {row['predicted_rate']:.2%}"
+            f", observed {row['observed_rate']:.2%} (difference "
+            f"{row['diff'] * 100:+.2f} points, p = {row['binom_p']:.3g}, "
+            f"{verdict(row['binom_p'])}).")
+    lines.append(
+        "Trend (a) includes the low 2021-22 season, which pulls its "
+        "prediction for 2020-21 down; trend (b) ends before COVID. "
+        "These checks compare one season with a handful of others, so "
+        "they cannot separate the effect of missing fans from other "
+        "changes in 2020-21, such as its shortened 72-game schedule. A "
+        "result that is not significant means no evidence of a "
+        "difference, not evidence of no difference.")
+    return "\n".join(lines)
+
+
+def plot_covid_vs_trend(normal_regular, covid_regular, fits, path):
+    """
+    Saves a figure to path with the home win rate of each normal regular
+    season and of the 2020-21 season (different colours), the two
+    logistic trend lines extended to the last season, and a 50% line.
+    """
+    normal = win_rate_table(normal_regular, ["SEASON"])
+    covid = win_rate_table(covid_regular, ["SEASON"])
+    first = normal_regular["SEASON"].min()
+    last = max(normal_regular["SEASON"].max(), COVID_SEASON)
+    seasons = np.arange(first, last + 1)
+
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    styles = [(TEXT_COLOR, "-"), (MUTED_COLOR, "--")]
+    for (name, (result, fit_first, _)), (color, style) in zip(
+            fits.items(), styles):
+        grid = pd.DataFrame({"SEASON_FROM_START": seasons - fit_first})
+        ax.plot(seasons, result.predict(grid), color=color,
+                linestyle=style, linewidth=2,
+                label=f"Logistic trend {name}")
+    ax.scatter(normal["SEASON"], normal["win_rate"],
+               color=PERIOD_COLORS[BASE_PERIOD], s=40, zorder=3,
+               label="Normal seasons")
+    ax.scatter(covid["SEASON"], covid["win_rate"],
+               color=PERIOD_COLORS[COVID_PERIOD], s=60, zorder=4,
+               label="2020-21 (few or no fans)")
+    ax.axhline(0.5, color=MUTED_COLOR, linewidth=1, linestyle=":",
+               label="50% (no home-court advantage)")
+
+    ax.set_title("RQ2: 2020-21 home win rate vs. the long-run trend "
+                 "(regular season)")
+    ax.set_xlabel("Season (start year)")
+    ax.set_ylabel("Home team win rate")
+    ax.set_ylim(0.45, 0.65)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.yaxis.set_major_locator(MultipleLocator(0.05))
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2,
+              fontsize=8)
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def main():
     """
-    Loads and cleans games.csv, runs the four robustness checks, saves
-    the logistic trend figure, then prints the results and writes them
-    to RESULTS_PATH.
+    Loads and cleans games.csv, runs the five robustness checks, saves
+    the logistic trend figure and the 2020-21 vs. trend figure, then
+    prints the results and writes them to RESULTS_PATH.
     """
     os.makedirs(os.path.dirname(FIGURE_PATH), exist_ok=True)
     os.makedirs(os.path.dirname(RESULTS_PATH), exist_ok=True)
@@ -504,6 +694,12 @@ def main():
 
     playoffs = add_series_id(clean[clean["GAME_TYPE"] == PLAYOFFS])
 
+    regular = clean[clean["GAME_TYPE"] == REGULAR_SEASON]
+    covid_regular = regular[regular["PERIOD"] == COVID_PERIOD]
+    fits = trend_fits(normal_regular)
+    plot_covid_vs_trend(normal_regular, covid_regular, fits,
+                        COVID_FIGURE_PATH)
+
     divider = "\n\n" + "=" * 72 + "\n\n"
     report = divider.join([
         logistic_section(logistic_summary(full_fit),
@@ -515,6 +711,10 @@ def main():
         multiple_comparisons_section(multiple_comparisons_table(
             proportion_tests(clean), welch_tests(clean))),
         power_section(power_table(clean)),
+        covid_trend_section(
+            adjacent_season_tests(regular),
+            trend_prediction_tests(fits, covid_regular["HOME_TEAM_WINS"]
+                                   .sum(), len(covid_regular))),
     ]) + "\n"
     print(report)
     with open(RESULTS_PATH, "w") as f:

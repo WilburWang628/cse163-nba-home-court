@@ -49,3 +49,25 @@ Power computed from the observed difference is only a rough guide; min_detectabl
          4     bubble   win rate        83        -0.1571  0.8028          0.1566            83
          4     bubble POINT_DIFF        83         -3.506   0.599           4.443           139
 A non-significant result with low power means 'no evidence of a difference', not 'no difference'.
+
+========================================================================
+
+5. RQ2: is the 2020-21 drop an effect of missing fans or the long-run decline? (regular season only)
+The 2020-21 season (PERIOD covid_2021, few or no fans) had a lower home win rate than the normal-season average, but RQ1 found a long-run decline and the 2021-22 season (fans back) was just as low. Two checks separate the explanations.
+
+a) Two-proportion z-tests: 2020-21 vs each neighbouring season (two-sided)
+ compared_with  n_covid  wins_covid  rate_covid  n_other  wins_other  rate_other       diff        z  p_value
+          2018     1080         587      0.5435     1230         729      0.5927   -0.04916   -2.381  0.01726
+          2021     1080         587      0.5435     1230         669      0.5439 -0.0003839 -0.01848   0.9853
+
+b) Logistic trend prediction for 2020-21, tested with an exact binomial test (two-sided). The test treats the predicted rate as exact, so its p-value is somewhat too small.
+                 trend  seasons_in_fit  predicted_rate  observed_rate     diff  expected_wins  observed_wins  binom_p
+(a) all normal seasons              16          0.5702         0.5435 -0.02669          615.8            587  0.07977
+    (b) 2004-2018 only              15          0.5796         0.5435 -0.03604          625.9            587  0.01759
+
+Interpretation:
+- 2020-21 vs 2018: 54.35% vs 59.27% (difference -4.92 points, p = 0.0173, significant).
+- 2020-21 vs 2021: 54.35% vs 54.39% (difference -0.04 points, p = 0.985, not significant).
+- Trend (a) all normal seasons: predicted 57.02%, observed 54.35% (difference -2.67 points, p = 0.0798, not significant).
+- Trend (b) 2004-2018 only: predicted 57.96%, observed 54.35% (difference -3.60 points, p = 0.0176, significant).
+Trend (a) includes the low 2021-22 season, which pulls its prediction for 2020-21 down; trend (b) ends before COVID. These checks compare one season with a handful of others, so they cannot separate the effect of missing fans from other changes in 2020-21, such as its shortened 72-game schedule. A result that is not significant means no evidence of a difference, not evidence of no difference.

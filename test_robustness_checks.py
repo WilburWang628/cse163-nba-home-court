@@ -3,7 +3,7 @@ CSE 163 Final Project: NBA home-court advantage.
 
 Tests for the calculation functions in robustness_checks.py. Each test
 uses tiny hand-made data whose correct result can be worked out by hand.
-The plotting function and functions that only format text or combine
+The plotting functions and functions that only format text or combine
 already-tested functions (series_vs_game_table, main) are not tested.
 """
 
@@ -19,7 +19,9 @@ from robustness_checks import (logistic_trend, linearity_lr_test,
                                multiple_comparisons_table,
                                proportion_power, min_detectable_rate_gap,
                                mean_power, min_detectable_mean_gap,
-                               games_needed, power_table)
+                               games_needed, power_table,
+                               adjacent_season_tests, predict_home_rate,
+                               trend_fits, trend_prediction_tests)
 from test_validity_checks import make_period_games
 
 # A two-sided normal test whose expected z equals the critical value
@@ -282,6 +284,101 @@ def test_power_table():
     assert np.all(result["min_detectable"] > 0)
 
 
+def make_covid_neighbor_games():
+    """
+    Returns 12 regular-season games: 2020-21 (PERIOD covid_2021,
+    SEASON 2020) with 1 home win in 4, SEASON 2018 with 3 in 4, and
+    SEASON 2021 with 1 in 4 (both PERIOD normal).
+    """
+    rows = []
+    for season, period, wins in [(2020, "covid_2021", [1, 0, 0, 0]),
+                                 (2018, "normal", [1, 1, 1, 0]),
+                                 (2021, "normal", [0, 1, 0, 0])]:
+        for win in wins:
+            rows.append({"SEASON": season, "PERIOD": period,
+                         "HOME_TEAM_WINS": win})
+    return pd.DataFrame(rows)
+
+
+def test_adjacent_season_tests():
+    """
+    2020-21 (1/4 = 0.25) vs 2018 (3/4 = 0.75): pooled rate 4/8 = 0.5, so
+    z = (0.25 - 0.75) / sqrt(0.5 * 0.5 * (1/4 + 1/4)) = -sqrt(2) and the
+    two-sided p-value is 0.157299. vs 2021 (1/4): same rate, so z = 0
+    and p = 1.
+    """
+    result = adjacent_season_tests(make_covid_neighbor_games(),
+                                   [2018, 2021]).set_index("compared_with")
+
+    vs_2018 = result.loc[2018]
+    assert vs_2018["n_covid"] == 4 and vs_2018["wins_covid"] == 1
+    assert vs_2018["wins_other"] == 3
+    assert is_close(vs_2018["diff"], -0.5)
+    assert is_close(vs_2018["z"], -math.sqrt(2))
+    assert is_close(vs_2018["p_value"], 0.157299)
+
+    vs_2021 = result.loc[2021]
+    assert is_close(vs_2021["diff"], 0.0)
+    assert is_close(vs_2021["z"], 0.0)
+    assert is_close(vs_2021["p_value"], 1.0)
+
+
+def make_trend_games():
+    """
+    Returns normal regular-season games for 2016 (1 home win in 4, odds
+    1/3), 2017 (2 in 4, odds 1) and 2018 (3 in 4, odds 3). The log-odds
+    -log 3, 0, log 3 lie on a straight line with slope log 3 per
+    season, so the logistic fit is exact.
+    """
+    rows = []
+    for season, wins in [(2016, [1, 0, 0, 0]), (2017, [1, 1, 0, 0]),
+                         (2018, [1, 1, 1, 0])]:
+        for win in wins:
+            rows.append({"SEASON": season, "PERIOD": "normal",
+                         "HOME_TEAM_WINS": win})
+    return pd.DataFrame(rows)
+
+
+def test_predict_home_rate():
+    """
+    Fitting make_two_season_games gives log-odds 0 in 2000 and slope
+    log 3, so 2002 has log-odds 2 log 3, odds 9 and rate 9/10. Fitting
+    make_trend_games and predicting 2017 (its middle season) gives 0.5.
+    """
+    result = logistic_trend(make_two_season_games())
+    assert is_close(predict_home_rate(result, 2000, 2002), 0.9, 1e-5)
+
+    result = logistic_trend(make_trend_games())
+    assert is_close(predict_home_rate(result, 2016, 2017), 0.5, 1e-5)
+
+
+def test_trend_fits_and_predictions():
+    """
+    Version "all" uses 2016-2018 (3 seasons); version "to 2017" stops at
+    2017 (2 seasons). Both give the same line (log-odds -log 3 + season
+    * log 3 from 2016), so the 2020 prediction is log-odds 3 log 3,
+    odds 27, rate 27/28. With 27 wins in 28 games, 27 is the most likely
+    count, so the two-sided binomial p-value is 1. With 14 wins in 28,
+    the observed rate is 0.5 and the difference is 0.5 - 27/28.
+    """
+    fits = trend_fits(make_trend_games(), {"all": None, "to 2017": 2017})
+    assert fits["all"][2] == 3
+    assert fits["to 2017"][2] == 2
+
+    result = trend_prediction_tests(fits, 27, 28, season=2020)
+    result = result.set_index("trend")
+    for name in ["all", "to 2017"]:
+        row = result.loc[name]
+        assert is_close(row["predicted_rate"], 27 / 28, 1e-5)
+        assert is_close(row["expected_wins"], 27, 1e-4)
+        assert row["observed_wins"] == 27
+        assert is_close(row["binom_p"], 1.0, 1e-5)
+
+    low = trend_prediction_tests(fits, 14, 28, season=2020)
+    assert is_close(low.loc[0, "diff"], 0.5 - 27 / 28, 1e-5)
+    assert low.loc[0, "binom_p"] < 1e-6
+
+
 def run_all_tests():
     """
     Runs every test function in this file and prints a summary.
@@ -300,6 +397,9 @@ def run_all_tests():
     test_min_detectable_mean_gap()
     test_games_needed()
     test_power_table()
+    test_adjacent_season_tests()
+    test_predict_home_rate()
+    test_trend_fits_and_predictions()
     print("All robustness_checks tests passed!")
 
 
