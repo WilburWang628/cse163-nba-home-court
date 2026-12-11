@@ -121,6 +121,8 @@ Other useful columns:
 | `presentation/make_presentation.py` | Builds the class presentation slides and transcript (step 8) |
 | `presentation/final_presentation.pptx` | The 7-slide presentation we gave in class, with the transcript in the speaker notes |
 | `presentation/transcript.md` | The spoken transcript, one section per slide, with the speaker and word count |
+| `report/final_report.md` | Final report text (Markdown) |
+| `report/build_report.py` | Turns `final_report.md` into `report/final_report.docx` (run `python report/build_report.py`) |
 | `figures/` | Figures produced by steps 3–8 |
 | `results/` | Text results produced by steps 3–7 |
 | `requirements.txt` | Python packages used by the project |

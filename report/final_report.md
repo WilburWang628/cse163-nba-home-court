@@ -1,0 +1,217 @@
+# Does the Crowd Win the Game? Measuring NBA Home-Court Advantage with the 2020 Bubble
+
+## 1. Title and Authors
+
+**Does the Crowd Win the Game? Measuring NBA Home-Court Advantage with the 2020 Bubble**
+
+Wilbur Wang, Amber Yang, Zhexin Cai (CSE 163)
+
+Code repository: https://github.com/WilburWang628/cse163-nba-home-court
+
+## 2. Summary of Questions and Results
+
+1. **RQ1: Is home-court advantage real, and is it shrinking?** Yes, it is real: in all 16 normal regular seasons the home team won between 57.5% and 61.2% of games, and every season is significantly above 50%. It is also shrinking, by about 2.4 percentage points per decade, but part of this decline comes from the single season 2021-22.
+2. **RQ2: Did it go away without fans?** Partly. The clearest case is the bubble playoffs, where home teams won only 48.2% of games compared with 63.9% in normal playoffs, and this stays significant when we test whole playoff series instead of single games. The 2020-21 season (few or no fans) dropped to 54.35%, but 2021-22 was just as low with fans back, so we cannot separate that drop from the long-run decline.
+3. **RQ3: Where does it show up in the stats?** In normal regular seasons home teams get about 1.0 more free throw attempt and 0.7 fewer fouls per game than their opponents, but the same number of shots. These gaps were smaller without fans, but none of the drops is significant after the Holm correction.
+4. **RQ4: Does it differ by team?** Only a little. Denver and Utah, the two high-altitude teams, have a mean home-minus-road win rate of 0.240 compared with 0.177 for the other 28 teams, which is significant, but Portland and Indiana are just as high, so altitude can only be part of the story.
+
+## 3. Motivation
+
+Everyone says home teams have an advantage, but nobody really knows why. It could be the fans, not having to travel, or being used to your own court. In a normal season all of these happen at the same time, so it is hard to tell them apart.
+
+2020 gives us a way to separate them. In the Orlando bubble (July 30 to October 11, 2020) there were no fans and no travel, and every team played on the same neutral courts. In the 2020-21 season teams were traveling again but mostly playing in empty or almost empty arenas. Comparing these periods with normal seasons shows how much of the advantage is left when the crowd is gone. The free throw and foul numbers also let us check whether crowds might affect the referees.
+
+This matters outside of being interesting. Sports betting models and team analytics usually add a fixed amount for home-court advantage to their predictions. If the advantage is smaller than people think, or is shrinking over time, those predictions could be off.
+
+## 4. Dataset
+
+We use the Kaggle dataset **NBA games data** by Nathan Lauga (https://www.kaggle.com/datasets/nathanlauga/nba-games). It covers every NBA game from the 2003-04 season to December 2022 and was collected from stats.nba.com. We use four of its five CSV files (we do not use `players.csv`):
+
+- `games.csv`: one row per game, with the date, season, home and away team IDs, points, shooting percentages, assists, rebounds and `HOME_TEAM_WINS`. This is our main file for RQ1 and RQ2.
+- `games_details.csv`: one row per player per game, including free throw attempts (`FTA`), personal fouls (`PF`), field goal attempts (`FGA`) and minutes (`MIN`). We use it for RQ3.
+- `ranking.csv`: every team's standings for every day of the season, including home and road records as text like "30-11". We use it for RQ4.
+- `teams.csv`: matches each `TEAM_ID` to the team's city and nickname, so we can show team names.
+
+To download: sign in to Kaggle, open the link above, click **Download**, and unzip `archive.zip` into a `data/` folder in the project. The README in our repository lists the exact commands and the order to run the scripts in.
+
+## 5. Method
+
+All of our code is in Python with pandas, SciPy, statsmodels and matplotlib. Each script writes its numbers to a text file in `results/` and its plots to `figures/`, and every number in this report comes from those files.
+
+**Cleaning (`clean.py`).** We drop rows with missing scores and repeated `GAME_ID`s, keep only regular-season and playoff games (the first digit of `GAME_ID` is 2 or 4), and add `GAME_TYPE`, `POINT_DIFF` (home points minus away points), `BUBBLE` and a `PERIOD` label. We also clean the other three files: minutes in `games_details.csv` become numbers, each player row gets a `HOME` flag and the game's `PERIOD`, and the home and road records in `ranking.csv` are split into `HOME_W`, `HOME_L`, `ROAD_W` and `ROAD_L`.
+
+**EDA (`eda_games.py`).** We summarize the data size, missing values and research variables, and make tables and plots of the home win rate by season and by period.
+
+**RQ1 (`validity_checks.py`, `robustness_checks.py`).** For each normal regular season we run an exact binomial test of whether the home win rate equals 50%, with a Bonferroni correction for the 16 tests. Then we fit an OLS regression of the season home win rate on `SEASON` to test for a trend, check its assumptions, and look at Cook's distance for influential seasons. Because the OLS uses only 16 averages, we also fit a logistic regression with one row per game.
+
+**RQ2 (`validity_checks.py`, `robustness_checks.py`).** We compare the `covid_2021` and `bubble` periods with the normal period, keeping regular season and playoffs separate. For the home win rate we use two-proportion z-tests, and for `POINT_DIFF` we use Welch's t-tests. We back both up with permutation tests (10,000 shuffles), then add a series-level permutation test for playoffs, a Holm correction across the comparisons, and a power analysis. Finally we compare 2020-21 with its neighbouring seasons and with logistic trend predictions.
+
+**RQ3 (`eda_details.py`).** We add up `FTA`, `PF` and `FGA` by game and team, and compute home minus away for each game. We use one-sample t-tests in the normal period to check whether each gap is different from 0, and one-sided Welch's t-tests to check whether the gaps shrink in the no-fan periods, with a Holm correction.
+
+**RQ4 (`eda_ranking.py`).** We take each team's final standings for each normal season and compute its home-court advantage, HCA = home win rate minus road win rate. We use a one-way ANOVA to test whether the 30 teams differ, and Welch's t-test plus a team-level permutation test to compare Denver and Utah with the other teams.
+
+**Presentation (`presentation/make_presentation.py`).** This script builds our class slides and transcript, reading every number from `results/`.
+
+## 6. Exploratory Data Analysis
+
+**Cleaning.** The raw `games.csv` has 26,651 rows. After cleaning we keep 24,835 regular-season and playoff games from 2003-10-28 to 2022-12-22. Cleaning removed rows with missing scores, repeated `GAME_ID`s, preseason games and play-in games.
+
+**Missing values.** In the raw `games.csv`, 99 rows (0.37%) are missing every box-score column for both teams. All 99 are preseason games from October 2003 that are marked "Final", so they are finished games whose box scores were never recorded. Dropping them loses no regular-season or playoff game, and the cleaned data has no missing values. In the other files, the columns with missing values are ones we do not use: `NICKNAME`, `START_POSITION` and `COMMENT` in `games_details.csv`, `RETURNTOPLAY` in `ranking.csv` (98.1% missing; it only exists for the 2019-20 restart), and `ARENACAPACITY` in `teams.csv` (4 of 30 teams).
+
+**PERIOD labels.** Every game gets one of four labels:
+
+| PERIOD | Games | Why |
+|---|---|---|
+| normal | Seasons 2004-05 to 2018-19, and 2021-22 | Regular crowds; the comparison group |
+| covid_2021 | The 2020-21 season | Very few or no fans in most arenas |
+| bubble | Played from 2020-07-30 to 2020-10-11 | Orlando bubble: no fans, neutral site |
+| exclude | 2003-04, 2022-23, and non-bubble 2019-20 games | 2022-23 is incomplete; the others are left out by design |
+
+This gives 19,439 normal regular-season games and 1,341 normal playoff games, 1,080 and 85 games in 2020-21, and 88 and 83 games in the bubble. Over all 24,835 games the home team won 59.1% of the time, and the mean `POINT_DIFF` was +2.87 points.
+
+**What we found that changed our analysis.** Our EDA and assumption checks turned up three problems, and each one changed what we did next:
+
+- **2021-22 is a very influential point.** The 2021-22 season, with fans back, had a home win rate of only 54.4%, far below every earlier normal season. In the OLS trend its Cook's distance is 1.213, almost five times the usual cutoff of 4/n = 0.25. So we report every trend result with and without 2021-22, and we added the RQ2 check that compares 2020-21 with its neighbouring seasons.
+- **Playoff games are not independent.** Playoff games come in series of 4 to 7 games between the same two teams. The 83 bubble playoff games come from only 15 series, so treating them as 83 independent games could make p-values too small. We added a permutation test that shuffles whole series.
+- **The bubble sample is small.** The bubble has only 88 regular-season and 83 playoff games. Large-sample tests may not be reliable at that size, and a non-significant result might just mean we did not have enough games. We added permutation tests, which do not need a large sample, and a power analysis.
+
+We also checked whether games in a season depend on each other by computing the lag-1 autocorrelation of `HOME_TEAM_WINS` in date order. 15 of the 16 seasons are inside the 95% bound, which is about what chance alone would give.
+
+## 7. Results
+
+### RQ1: Is home-court advantage real, and is it shrinking?
+
+**It is real.** Figure 1 shows the home win rate for each normal regular season. It is above 50% every year, between 57.5% (2014-15) and 61.2% (2012-13), with 54.4% in 2021-22. An exact binomial test rejects a 50% win rate in all 16 seasons. The largest p-value is for 2021-22 (p = 0.0023), and it is still significant after a Bonferroni correction for 16 tests (p = 0.036). The smallest expected count under the null is 495 games, so sample size is not a concern.
+
+![Figure 1](../figures/fig1_home_win_rate_by_season.png)
+
+*Figure 1. Home win rate by season, normal regular-season games. Every season is well above the 50% line, and 2021-22 (the last point) is much lower than the rest.*
+
+**It is shrinking.** An OLS regression of the season home win rate on `SEASON` gives a slope of -0.00241 per season, which is -2.41 percentage points per decade (p = 0.0016, R² = 0.522). The OLS assumptions look fine: the residuals are close to normal (Shapiro-Wilk p = 0.99), there is no autocorrelation (Durbin-Watson = 2.40), and adding a squared term does not help (p = 0.081).
+
+Because the OLS treats 16 season averages equally (including the short 2011-12 season with only 990 games), we also fit a logistic regression with one row per game (n = 19,439). It gives the same answer: the log-odds of a home win go down by 0.00999 per season (p = 0.00087), an odds ratio of 0.905 per decade. The predicted home win rate falls from 60.9% in 2004-05 to 56.8% in 2021-22 (Figure 2). A likelihood-ratio test of a straight line against a separate effect for each season gives p = 0.76, so a straight line fits well.
+
+![Figure 2](../figures/fig6_rq1_logistic_trend.png)
+
+*Figure 2. Logistic regression trend in home win rate, with and without 2021-22. Without the last season the line is flatter.*
+
+**But part of the decline comes from 2021-22.** As we found in the EDA, 2021-22 has a Cook's distance of 1.213 in the OLS, well above the cutoff of 0.25. When we drop it, the OLS slope shrinks to -0.00156 per season (p = 0.017). In the logistic model the slope shrinks to -0.00647 and is no longer significant (p = 0.062). So the downward trend is real across all normal seasons, but about a third of the OLS slope depends on one unusual season, and the trend before COVID is weaker.
+
+### RQ2: Did home-court advantage go away without fans?
+
+Figure 3 shows the home win rate in each period. Our answer is "partly", and the strength of the evidence is very different across the four comparisons.
+
+![Figure 3](../figures/fig2_home_win_rate_by_period.png)
+
+*Figure 3. Home win rate by period, regular season and playoffs, with 95% confidence intervals. The bubble playoffs are the only group below 50%.*
+
+**The strongest evidence: the bubble playoffs.** In the bubble playoffs home teams won only 48.2% of games (40 of 83), compared with 63.9% in normal playoffs. The two-proportion z-test gives p = 0.0040, and the permutation test gives p = 0.0074. The mean `POINT_DIFF` also fell from +4.5 to +1.0 points (Welch p = 0.032).
+
+The obvious worry is that playoff games are not independent, so we shuffled whole series instead of single games. The series-level permutation test gives p = 0.0046 for the win rate and p = 0.019 for `POINT_DIFF`, almost the same as the game-level tests. The reason is that home court switches between the two teams in a series, so the stronger team's edge shows up as home wins in some games and home losses in others. The win rate result also survives a Holm correction across the four win-rate comparisons (p = 0.012), but the `POINT_DIFF` result does not (Holm p = 0.096). In the bubble "home" only meant which team was listed as home, since every game was in the same arenas with no fans, so a win rate near 50% is what we would expect if the crowd and travel are what create the advantage.
+
+**2020-21: a real drop, but not clearly caused by the missing fans.** In the 2020-21 regular season the home win rate was 54.35%, compared with 59.05% in all normal regular seasons (z-test p = 0.0023, Holm p = 0.0090), and the mean `POINT_DIFF` fell from +2.84 to +0.94 (Welch p = 0.000061). With 1,080 games this test had about 86% power, so the drop is not just luck. It is also lower than the season before COVID: 54.35% against 59.27% in 2018-19 (p = 0.017). And it is lower than a logistic trend fit only on 2004-05 to 2018-19, which predicts 57.96% (exact binomial test, p = 0.018).
+
+The problem is the season after. In 2021-22 the fans were back, but the home win rate was 54.39%, basically the same as 2020-21's 54.35% (p = 0.985). When the trend includes all normal seasons, so 2021-22 is in the fit, it predicts 57.02% for 2020-21, and the gap is no longer significant (p = 0.080). Figure 4 shows this: 2020-21 sits right next to 2021-22, both below the trend lines. So we cannot tell whether 2020-21 was low because there were no fans, or because home-court advantage was already falling and kept falling.
+
+![Figure 4](../figures/fig15_rq2_covid_vs_trend.png)
+
+*Figure 4. The 2020-21 home win rate compared with the two logistic trend lines. 2020-21 is below both lines but at the same level as 2021-22, when fans were back.*
+
+**The other two groups: no evidence, not "no difference".** The bubble regular season (56.8%, 88 games) and the 2020-21 playoffs (56.5%, 85 games) are both lower than normal, but neither is significant (z-test p = 0.52 and p = 0.17). These groups are too small to tell. For the bubble regular season the power to detect a gap as large as the one we saw is only about 10%, the smallest gap we could detect with 80% power is 14.9 percentage points, and we would need about 1,851 games instead of 88. So we can only say there is no evidence of a difference, not that there is no difference.
+
+**Limitations of the 2020-21 checks.** These checks compare one season with a few others, so they cannot separate the effect of missing fans from other things that changed in 2020-21, such as its shortened 72-game schedule. The binomial test against a trend prediction treats the predicted rate as exact, so its p-value is somewhat too small. And as above, a result that is not significant means no evidence of a difference, not evidence of no difference.
+
+### RQ3: Where does home-court advantage show up in the stats?
+
+[FROM ZHEXIN: RQ3]
+
+### RQ4: Does home-court advantage differ by team?
+
+[FROM AMBER: RQ4]
+
+## 8. Impact and Limitations
+
+[FROM AMBER: IMPACT]
+
+## 9. Challenge Goals
+
+**New Library.** We learned and used two libraries that we did not cover in CSE 163. From SciPy (`scipy.stats`) we used `binomtest`, `ttest_ind` (Welch's version), `permutation_test`, `shapiro`, `levene`, `f_oneway`, `kruskal` and `mannwhitneyu`. From statsmodels we used `OLS` and the formula version of `logit` for the trends, `proportions_ztest` for comparing win rates, `durbin_watson` for checking residuals, `multipletests` for the Holm and Bonferroni corrections, and `NormalIndPower` for the power analysis. In the proposal we planned to use these libraries for all four questions, and we did.
+
+**Result Validity.** In the proposal we planned to back up each main result with a test: binomial tests and a slope test for RQ1, a z-test, t-test and permutation test for RQ2, paired tests with a Holm correction for RQ3, and an ANOVA for RQ4. We did all of these, and went further in three ways. First, for every planned test we checked its assumptions and wrote the results to `results/` (normality, equal variances, independence, linearity and influential points). Second, when a check failed, we added a fix instead of just reporting the problem: a logistic regression and a with/without-2021-22 comparison for the influential season, a series-level permutation test for dependent playoff games, a team-level permutation test for RQ4 (because Denver and Utah's 32 seasons come from only 2 teams), and rank-based backup tests (Kruskal-Wallis and Mann-Whitney). Third, we added a Holm correction across the RQ2 comparisons, a power analysis so we could tell "no evidence" apart from "no difference", and the check of 2020-21 against its neighbouring seasons and the trend.
+
+## 10. Work Plan Evaluation
+
+In the proposal we estimated: data cleaning about 5 hours (Wilbur), RQ1 about 4 hours (Wilbur), RQ2 about 6 hours (Amber), RQ3 about 8 hours (Zhexin), RQ4 about 4 hours (Amber), and testing, report and slides about 3 hours each.
+
+| Task | Planned | Actual |
+|---|---|---|
+| 1. Data cleaning (Wilbur) | ~5 hrs | [TODO] hrs |
+| 2. RQ1 (Wilbur) | ~4 hrs | [TODO] hrs |
+| 3. RQ2 (planned: Amber; done by Wilbur) | ~6 hrs | [TODO] hrs |
+| 4. RQ3 (Zhexin) | ~8 hrs | [TODO] hrs |
+| 5. RQ4 (Amber) | ~4 hrs | [TODO] hrs |
+| 6. Testing, report and slides (each) | ~3 hrs each | [TODO] hrs |
+
+Our estimates were [TODO: too low / about right] overall. The biggest difference from the plan is who did what. During the EDA stage Wilbur took on more of the work than planned: besides cleaning and RQ1, he also wrote the RQ2 analysis and the follow-up checks in `robustness_checks.py`. For the final stage we rebalanced the work: Zhexin finished the RQ3 tests and wrote the RQ3 results, and Amber wrote the RQ4 results and the impact and limitations section. The Result Validity checks also took longer than we planned, because each failed assumption led to a new test.
+
+## 11. Testing
+
+We have six test files with 62 test functions in total, and all of them pass. Each test builds a small hand-made DataFrame (usually 2 to 10 rows) whose correct answer we can work out by hand, runs one of our functions on it, and checks the result with `assert`. None of the tests use the real data, so they run quickly and the expected values do not depend on the Kaggle files.
+
+| Test file | Tests | What it checks |
+|---|---|---|
+| `test_clean.py` | 10 | Loading the CSVs, dropping missing and repeated games, `GAME_TYPE`, `POINT_DIFF`, the `PERIOD` and `BUBBLE` labels (including games on the first and last bubble day), splitting "30-11" records, converting minutes, and the `HOME` flag for players |
+| `test_eda.py` | 5 | The missing-value table, numeric summaries, and home win rates by season and by period |
+| `test_validity_checks.py` | 13 | Binomial tests, lag-1 autocorrelation, the OLS trend and its checks, z-tests, Welch's t-tests and permutation tests |
+| `test_robustness_checks.py` | 17 | The logistic trend, series IDs and series-level permutation tests, Holm and Bonferroni corrections, power and sample-size calculations, and the 2020-21 checks |
+| `test_eda_ranking.py` | 11 | Final standings, HCA, unusual game counts, merging team names, team residuals, eta squared, and the team-pair permutation test |
+| `eda_details_test.py` | 6 | Adding up player stats by team, home-minus-away differences, the one-sample and Welch tests, confidence intervals, and the direction of the one-sided `p_shrink` test |
+
+We trust these tests for three reasons. First, the expected values are worked out by hand, not copied from the function's output. For example, in `test_clean.py` a game dated 2020-07-30 must be labeled `bubble` and a game dated 2020-10-12 must not, and in `test_validity_checks.py` a season with 3 home wins in 4 games must give a win rate of 0.75. Second, the test data includes edge cases on purpose, such as repeated rows, missing values, games right on the bubble boundaries, and a team with a different number of games. Third, for the statistical functions we check our output against a formula we can compute by hand. For example, in `test_robustness_checks.py` a 2020-21 season with 1 home win in 4 games against a 2018-19 season with 3 in 4 must give z = -√2 in the two-proportion z-test. We also added `test_shrink_direction` after we found that the one-sided test for fouls was pointing the wrong way (home teams commit fewer fouls, so that gap is negative and "shrinking" means getting larger), so this bug cannot come back without a test failing.
+
+We also run `flake8` on every script, and it reports no problems.
+
+## 12. Citations and Collaboration
+
+**Data**
+
+- Lauga, N. *NBA games data*. Kaggle. https://www.kaggle.com/datasets/nathanlauga/nba-games
+
+**Libraries (official documentation)**
+
+- pandas development team. *pandas documentation*. https://pandas.pydata.org/docs/
+- SciPy developers. *SciPy documentation: Statistical functions (scipy.stats)*. https://docs.scipy.org/doc/scipy/reference/stats.html
+- statsmodels developers. *statsmodels documentation*. https://www.statsmodels.org/stable/
+- Matplotlib development team. *Matplotlib documentation*. https://matplotlib.org/stable/
+- seaborn developers. *seaborn documentation*. https://seaborn.pydata.org/
+- python-pptx developers. *python-pptx documentation*. https://python-pptx.readthedocs.io/
+- python-docx developers. *python-docx documentation*. https://python-docx.readthedocs.io/
+
+**Sources used in the RQ3, RQ4 and Impact sections**
+
+- [TODO: sources from Zhexin's RQ3 section]
+- [TODO: sources from Amber's RQ4 and Impact sections]
+
+**Collaboration.** We used Claude Code, an AI coding assistant, in three ways. We used it to help debug our code when we got errors or wrong results. When we did not know how to write something, such as a permutation test that shuffles whole series or a power analysis in statsmodels, we asked it to explain the idea and how the library works. We also used it to help draft a first version of this report, which we then checked and edited. The research questions and the methods were our own, from our proposal. We checked the results ourselves using our tests on small hand-made data, and every number in this report comes from the output files our scripts write to `results/`.
+
+## Appendix: Other Figures
+
+These figures are produced by our scripts but are not discussed in the main text.
+
+![Figure A1](../figures/fig3_point_diff_by_period.png)
+
+*Figure A1. Distribution of `POINT_DIFF` (home points minus away points) in each period.*
+
+![Figure A2](../figures/fig4_rq1_trend_diagnostics.png)
+
+*Figure A2. Residual diagnostics for the RQ1 OLS trend: Q-Q plot and residuals against season.*
+
+![Figure A3](../figures/fig5_rq2_point_diff_qq.png)
+
+*Figure A3. Q-Q plots of `POINT_DIFF` for each period and game type, used to check the normality assumption of the RQ2 Welch's t-tests.*
+
+![Figure A4](../figures/fig16_presentation_win_rates.png)
+
+*Figure A4. Simplified home win rate chart made for our class presentation.*
+
+[TODO: add any RQ3 and RQ4 figures (fig7 to fig14) that the RQ3 and RQ4 sections do not use]
