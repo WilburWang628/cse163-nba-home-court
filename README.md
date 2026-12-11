@@ -65,6 +65,7 @@ setup works.
 | 5 | `python robustness_checks.py` | Follow-up checks for problems found in step 4: game-level logistic regression for the RQ1 trend, series-level permutation tests for playoff games, Holm / Bonferroni adjustment for multiple comparisons, power analysis for the small bubble groups, and a check of whether the 2020-21 drop in home win rate is larger than the long-run trend and the neighbouring seasons (2018-19, 2021-22). | `results/robustness_checks.txt`, `figures/fig6`, `figures/fig15` |
 | 6 | `python eda_ranking.py` | RQ4: final standings for each team and season from `data/ranking_clean.csv` (needs step 2), home-court advantage (HCA = home win rate - road win rate) by team and season, and the one-way ANOVA (all teams equal?) and Welch's t-test (Denver and Utah vs. the rest) with their assumption checks. | `results/eda_ranking.txt`, `figures/fig10`–`fig13` |
 | 7 | `python eda_details.py` | RQ3: player box scores from `data/games_details_clean.csv` (needs step 2): data size, missing values, summaries of `FTA`, `PF`, `FGA` and `MIN`, home-minus-away free-throw and foul differences by period and game type, one-sample t-tests in the normal period, and Welch's t-tests of each no-fan period against the normal period (one-sided `p_shrink`, Holm-corrected). | `results/eda_details.txt`, `figures/fig7`–`fig9`, `figures/fig14` |
+| 8 | `python -m presentation.make_presentation` | Builds the 3-minute class presentation (7 slides, 16:9) with the spoken transcript in each slide's speaker notes. Every number on the slides is read from `results/`, so run it after steps 3–7. | `presentation/final_presentation.pptx`, `presentation/transcript.md`, `figures/fig16` |
 
 ### Tests and style
 
@@ -117,6 +118,9 @@ Other useful columns:
 | `test_eda_ranking.py` | Tests for `eda_ranking.py` |
 | `eda_details_test.py` | Tests for `eda_details.py` |
 | `test_clean.py`, `test_eda.py`, `test_validity_checks.py`, `test_robustness_checks.py` | Tests for the scripts above |
-| `figures/` | Figures produced by steps 3–7 |
+| `presentation/make_presentation.py` | Builds the class presentation slides and transcript (step 8) |
+| `presentation/final_presentation.pptx` | The 7-slide presentation we gave in class, with the transcript in the speaker notes |
+| `presentation/transcript.md` | The spoken transcript, one section per slide, with the speaker and word count |
+| `figures/` | Figures produced by steps 3–8 |
 | `results/` | Text results produced by steps 3–7 |
 | `requirements.txt` | Python packages used by the project |

@@ -4,3 +4,5 @@ matplotlib
 scipy
 statsmodels
 flake8
+python-pptx
+python-docx
