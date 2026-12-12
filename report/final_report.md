@@ -218,7 +218,7 @@ In the proposal we planned the work like this:
 | 5. RQ4 | Amber | ~4 hrs |
 | 6. Testing, report and slides | Everyone | ~3 hrs each |
 
-The biggest difference from the plan was how the work was split over time. During the EDA stage Wilbur took on more of the work than planned. For the final stage we rebalanced it: Zhexin wrote the RQ3 results, and Amber wrote the RQ4 results and the impact and limitations section. The part that grew the most compared with the plan was Result Validity. Each assumption check that failed led to a new test (for example the logistic trend, the series-level permutation test and the power analysis), so the analysis ended up much larger than the tests listed in our proposal.
+The biggest difference from the plan was how the work was split over time. During the EDA stage Wilbur took on more of the work than planned. For the final stage we rebalanced it: Zhexin wrote the RQ3 results, and Amber wrote the RQ4 results and the impact and limitations section. The part that grew the most compared with the plan was Result Validity. Each assumption check that failed led to a new test (for example the logistic trend, the series-level permutation test and the power analysis), so the analysis ended up much larger than the tests listed in our proposal. Because of this, our estimates for the analysis tasks (especially RQ1 and RQ2) were too low: we planned time for running each test once, not for checking its assumptions and adding a new test when a check failed. Our estimates for cleaning were closer, because the cleaning steps were the same as in the proposal.
 
 ## 11. Testing
 

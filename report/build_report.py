@@ -38,8 +38,8 @@ PDF_PATH = os.path.join(REPORT_DIR, "final_report.pdf")
 
 FONT = "Calibri"
 BODY_SIZE = 11
-TABLE_SIZE = 10
-CAPTION_SIZE = 10
+TABLE_SIZE = 11
+CAPTION_SIZE = 11
 LINE_SPACING = 1.15
 MARGIN_IN = 1.0
 PAGE_W_IN = 8.5
