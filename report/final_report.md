@@ -117,7 +117,7 @@ The problem is the season after. In 2021-22 the fans were back, but the home win
 
 *Figure 4. The 2020-21 home win rate compared with the two logistic trend lines. 2020-21 is below both lines but at the same level as 2021-22, when fans were back.*
 
-**The other two groups: no evidence, not "no difference".** The bubble regular season (56.8%, 88 games) and the 2020-21 playoffs (56.5%, 85 games) are both lower than normal, but neither is significant (z-test p = 0.52 and p = 0.17). These groups are too small to tell. For the bubble regular season the power to detect a gap as large as the one we saw is only about 10%, the smallest gap we could detect with 80% power is 14.9 percentage points, and we would need about 1,851 games instead of 88. So we can only say there is no evidence of a difference, not that there is no difference.
+**The other two groups: no evidence, not "no difference".** The bubble regular season (55.7%, 88 games) and the 2020-21 playoffs (56.5%, 85 games) are both lower than normal, but neither is significant (z-test p = 0.52 and p = 0.17). These groups are too small to tell. For the bubble regular season the power to detect a gap as large as the one we saw is only about 10%, the smallest gap we could detect with 80% power is 14.9 percentage points, and we would need about 1,851 games instead of 88. So we can only say there is no evidence of a difference, not that there is no difference.
 
 **Limitations of the 2020-21 checks.** These checks compare one season with a few others, so they cannot separate the effect of missing fans from other things that changed in 2020-21, such as its shortened 72-game schedule. The binomial test against a trend prediction treats the predicted rate as exact, so its p-value is somewhat too small. And as above, a result that is not significant means no evidence of a difference, not evidence of no difference.
 
@@ -127,11 +127,60 @@ The problem is the season after. In 2021-22 the fans were back, but the home win
 
 ### RQ4: Does home-court advantage differ by team?
 
-[FROM AMBER: RQ4]
+**Short answer: the evidence that teams differ in general is weak, but Denver and Utah have a clearly larger home-court advantage than the other 28 teams.**
+
+For each team in each normal season (2004-05 to 2018-19, plus 2021-22) we used the final standings to compute HCA = home win rate − road win rate. This gives 16 seasons for each of the 30 teams, or 480 team-seasons, with an average HCA of 0.181. Figure 5 shows each team's mean HCA.
+
+![Figure 5](../figures/fig10_mean_hca_by_team.png)
+
+*Figure 5. Mean home-court advantage by team over 16 normal seasons. Denver and Utah (orange) are both in the top four, and the dashed line is the league mean (0.181).*
+
+**Do teams differ at all?** Our planned one-way ANOVA (30 groups of 16 seasons) gives F = 1.539 and p = 0.0381, so we reject the null hypothesis that all teams have the same mean HCA. But the effect is small: η² = 0.090, so the team explains only about 9% of the variation in HCA. The backup Kruskal-Wallis test gives p = 0.1548 and does not reject.
+
+We follow the ANOVA, because Kruskal-Wallis was only our backup in case the ANOVA assumptions failed, and none of them did. Variances are similar across teams (Levene's p = 0.1718). The data look normal: 0 of 30 teams fail Shapiro-Wilk, and the test on all 480 residuals gives p = 0.1895. Seasons look independent, since the lag-1 residual correlation is −0.068, about what independence predicts (−0.067). When the data are close to normal, ANOVA has more power than Kruskal-Wallis, which only uses ranks and throws away some information. Still, we call the evidence weak. The p-value is not far below 0.05, η² is small, and most of the variation is luck: chance alone gives one season's HCA an SD of about 0.103, almost the same as the observed spread within teams (0.105).
+
+**Denver and Utah.** The two high-altitude teams have a mean HCA of 0.240 (32 team-seasons), compared with 0.177 for the other 28 teams (448 team-seasons), a difference of +0.063. Utah ranks 1st of 30 and Denver ranks 4th. Three tests agree that this difference is significant:
+
+- **Welch's t-test:** t = 2.467, two-sided p = 0.0189. We used Welch's version because the groups are very different in size and their variances differ (Levene's p = 0.0082).
+- **Mann-Whitney U test:** p = 0.0145. It does not assume normality.
+- **Team-level permutation test:** one-sided p = 0.0069. The 32 altitude seasons come from only 2 franchises, so they are not independent. This test treats each team as one observation and compares Denver + Utah with all 435 possible pairs of teams.
+
+Figure 5 also shows that Portland (0.241) and Indiana (0.239), both at sea level, are as high as Denver (0.234). So the altitude teams stand out as a group, but a high HCA is not unique to them.
+
+**Why might altitude matter?** Lopez, Matthews and Baumer (2017) estimated each team's home advantage with a different method, Bayesian models built on betting market data that account for team strength. They also found Denver (1st) and Utah (2nd) at the top of the NBA, and they estimated that Denver's home advantage is worth about 1.68 extra wins per season compared with a league-average team. They point out that Denver also has the largest home advantage in the NFL and MLB, and they suggest the reason is that home teams are used to the high altitude. Visiting players are not, so they may tire faster in a fast sport like basketball. The authors call this speculation and do not measure fatigue directly.
+
+**League trend.** Figure 6 shows that the league mean HCA falls from 0.210 in 2004-05 to 0.088 in 2021-22, the lowest value in our data. This is the same decline we found in RQ1.
+
+![Figure 6](../figures/fig12_league_hca_by_season.png)
+
+*Figure 6. League mean HCA by season. It drifts down over time, and 2021-22 is far below every earlier season.*
+
+**Limitations.** Each team has only 16 seasons, and one season's HCA is noisy, so the team means are not very precise. More importantly, Denver and Utah are only 2 teams, so we cannot say that altitude causes their larger HCA. Other factors could explain it, such as their arenas, their fans or their style of play, and Portland and Indiana show that a team can reach a similar HCA without altitude.
 
 ## 8. Impact and Limitations
 
-[FROM AMBER: IMPACT]
+**Who benefits.** Several groups could use our results. Sportsbooks and betting models usually add a fixed amount for the home team. Our results suggest that amount should not stay the same: the home win rate in normal seasons fell by about 2.4 percentage points per decade, and the playoff bubble showed that the edge can disappear when conditions change. Team analytics departments and the people who make the league schedule can use the team-level results (RQ4), for example when planning road trips to Denver and Utah. Researchers who study referee bias can use our RQ3 numbers as a starting point. In normal regular seasons, home teams got about 1.0 more free throw attempt and committed about 0.7 fewer fouls per game than visitors, while the number of shots was about the same.
+
+**Possible harms and misuse.** Our results could be misused in a few ways:
+
+- **Betting on the trend.** Someone could treat "home-court advantage is falling" as a betting rule. Part of the decline comes from the single 2021-22 season. Without it, the game-level trend is no longer significant (p = 0.062).
+- **Concluding that fans do not matter.** Someone could point to the bubble regular season, where the home win rate (55.7%) was not significantly different from normal, and say crowds have no effect. That sample was only 88 games, so the test had very little power. A result that is not significant means "no evidence", not "no effect". The bubble playoffs actually show the opposite: home teams won only 48.2% of games, compared with 63.9% in normal playoffs.
+- **Labeling referees as biased.** The home team gets more free throws and fewer fouls, but this does not prove that referees favor the home team. Home teams may also play more aggressively, or simply be the stronger team that night. Our data cannot tell these apart, so calling referees biased based on our results would be unfair.
+
+**Biases and limitations in our data.** The data and the analysis have several limitations:
+
+- **Small bubble samples.** The bubble had only 88 regular-season and 83 playoff games. For the bubble regular season, the chance of detecting a gap as large as the one we saw was only about 10%, and we would have needed about 1,851 games instead of 88.
+- **2020-21 is mixed up with the long-run decline.** The 2020-21 home win rate (54.35%) was lower than normal, but 2021-22, when fans were back, was almost exactly the same (54.39%, p = 0.985). So we cannot tell whether the 2020-21 drop came from missing fans or from the long-run decline. The 2020-21 season was also shortened to 72 games.
+- **Games are not fully independent.** Games played by the same team share its players, coaching and injuries. Playoff games come in series of 4 to 7 games between the same two teams. We checked this with a series-level permutation test for the playoffs, but our other p-values may still be somewhat too small.
+- **Limited coverage.** The data ends in December 2022, so the 2022-23 season is incomplete and we left it out. We also studied only the NBA.
+- **"Home" in the bubble is only a label.** In the bubble, every game was played on the same neutral courts in Orlando, so the "home" team was just the team the league listed as home. It is not a normal home game without fans.
+
+**How to use (and not use) our results.** Our results describe NBA games from the 2003-04 season to 2022. They are most useful for understanding the size and trend of the NBA home edge in that period. They should not be used for:
+
+- **Other sports or leagues.** Football, hockey, soccer and college basketball have different schedules, rules and crowds, so their home advantage can be very different.
+- **Partial crowds.** We only compared full crowds, empty arenas and the neutral bubble. We cannot say what happens with half-full arenas, or how home advantage changes with crowd size.
+- **Single games or teams.** We tested averages over hundreds of games. A 59% home win rate does not mean a given home team has a 59% chance tonight, since team strength matters much more.
+- **Causes.** Our results do not show what causes home-court advantage. Fans, travel, familiarity with the arena, referees and altitude all change together, and even the 2020 seasons changed several of them at once.
 
 ## 9. Challenge Goals
 
@@ -187,10 +236,10 @@ We also run `flake8` on every script, and it reports no problems.
 - python-pptx developers. *python-pptx documentation*. https://python-pptx.readthedocs.io/
 - python-docx developers. *python-docx documentation*. https://python-docx.readthedocs.io/
 
-**Sources used in the RQ3, RQ4 and Impact sections**
+**Other sources**
 
 - [TODO: sources from Zhexin's RQ3 section]
-- [TODO: sources from Amber's RQ4 and Impact sections]
+- Lopez, M. J., Matthews, G. J., & Baumer, B. S. (2017). *How often does the best team win? A unified approach to understanding randomness in North American sport.* arXiv:1701.05976 (submitted to *The Annals of Applied Statistics*). https://arxiv.org/abs/1701.05976
 
 **Collaboration.** We used Claude Code, an AI coding assistant, in three ways. We used it to help debug our code when we got errors or wrong results. When we did not know how to write something, such as a permutation test that shuffles whole series or a power analysis in statsmodels, we asked it to explain the idea and how the library works. We also used it to help draft a first version of this report, which we then checked and edited. The research questions and the methods were our own, from our proposal. We checked the results ourselves using our tests on small hand-made data, and every number in this report comes from the output files our scripts write to `results/`.
 
@@ -214,4 +263,12 @@ These figures are produced by our scripts but are not discussed in the main text
 
 *Figure A4. Simplified home win rate chart made for our class presentation.*
 
-[TODO: add any RQ3 and RQ4 figures (fig7 to fig14) that the RQ3 and RQ4 sections do not use]
+![Figure A5](../figures/fig11_hca_boxplot_by_team.png)
+
+*Figure A5. Spread of season HCA for each team over 16 normal seasons.*
+
+![Figure A6](../figures/fig13_hca_residual_qq.png)
+
+*Figure A6. Q-Q plot of the 480 HCA residuals (HCA minus team mean), used to check the normality assumption of the RQ4 ANOVA.*
+
+[TODO: add any RQ3 figures (fig7, fig8, fig9, fig14) that the RQ3 section does not use]
