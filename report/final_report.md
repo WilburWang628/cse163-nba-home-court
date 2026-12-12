@@ -2,8 +2,6 @@
 
 ## 1. Title and Authors
 
-**Does the Crowd Win the Game? Measuring NBA Home-Court Advantage with the 2020 Bubble**
-
 Wilbur Wang, Amber Yang, Zhexin Cai (CSE 163)
 
 Code repository: https://github.com/WilburWang628/cse163-nba-home-court
@@ -38,7 +36,7 @@ To download: sign in to Kaggle, open the link above, click **Download**, and unz
 
 All of our code is in Python with pandas, SciPy, statsmodels and matplotlib. Each script writes its numbers to a text file in `results/` and its plots to `figures/`, and every number in this report comes from those files.
 
-**Cleaning (`clean.py`).** We drop rows with missing scores and repeated `GAME_ID`s, keep only regular-season and playoff games (the first digit of `GAME_ID` is 2 or 4), and add `GAME_TYPE`, `POINT_DIFF` (home points minus away points), `BUBBLE` and a `PERIOD` label. We also clean the other three files: minutes in `games_details.csv` become numbers, each player row gets a `HOME` flag and the game's `PERIOD`, and the home and road records in `ranking.csv` are split into `HOME_W`, `HOME_L`, `ROAD_W` and `ROAD_L`.
+**Cleaning (`clean.py`).** We drop games with missing scores or repeated `GAME_ID`s, keep only regular-season and playoff games, and add `GAME_TYPE`, `POINT_DIFF` (home points minus away points), `BUBBLE` and `PERIOD` (Section 6). We also clean the other three files, for example splitting the "30-11" home and road records in `ranking.csv` into numbers.
 
 **EDA (`eda_games.py`).** We summarize the data size, missing values and research variables, and make tables and plots of the home win rate by season and by period.
 
@@ -49,8 +47,6 @@ All of our code is in Python with pandas, SciPy, statsmodels and matplotlib. Eac
 **RQ3 (`eda_details.py`).** We add up `FTA`, `PF` and `FGA` by game and team, and compute home minus away for each game. We use one-sample t-tests in the normal period to check whether each gap is different from 0, and one-sided Welch's t-tests to check whether the gaps shrink in the no-fan periods, with a Holm correction.
 
 **RQ4 (`eda_ranking.py`).** We take each team's final standings for each normal season and compute its home-court advantage, HCA = home win rate minus road win rate. We use a one-way ANOVA to test whether the 30 teams differ, and Welch's t-test plus a team-level permutation test to compare Denver and Utah with the other teams.
-
-**Presentation (`presentation/make_presentation.py`).** This script builds our class slides and transcript, reading every number from `results/`.
 
 ## 6. Exploratory Data Analysis
 
@@ -83,17 +79,13 @@ We also checked whether games in a season depend on each other by computing the 
 
 **It is real.** Figure 1 shows the home win rate for each normal regular season. It is above 50% every year, between 57.5% (2014-15) and 61.2% (2012-13), with 54.4% in 2021-22. An exact binomial test rejects a 50% win rate in all 16 seasons. The largest p-value is for 2021-22 (p = 0.0023), and it is still significant after a Bonferroni correction for 16 tests (p = 0.036). The smallest expected count under the null is 495 games, so sample size is not a concern.
 
-![Figure 1](../figures/fig1_home_win_rate_by_season.png)
+![Figure 1](../figures/fig1_home_win_rate_by_season.png) ![Figure 2](../figures/fig6_rq1_logistic_trend.png)
 
-*Figure 1. Home win rate by season, normal regular-season games. Every season is well above the 50% line, and 2021-22 (the last point) is much lower than the rest.*
+*Figure 1 (left). Home win rate by season, normal regular-season games: every season is well above 50%, and 2021-22 (the last point) is much lower than the rest. Figure 2 (right). Logistic regression trend, with and without 2021-22: without the last season the line is flatter.*
 
 **It is shrinking.** An OLS regression of the season home win rate on `SEASON` gives a slope of -0.00241 per season, which is -2.41 percentage points per decade (p = 0.0016, R² = 0.522). The OLS assumptions look fine: the residuals are close to normal (Shapiro-Wilk p = 0.99), there is no autocorrelation (Durbin-Watson = 2.40), and adding a squared term does not help (p = 0.081).
 
 Because the OLS treats 16 season averages equally (including the short 2011-12 season with only 990 games), we also fit a logistic regression with one row per game (n = 19,439). It gives the same answer: the log-odds of a home win go down by 0.00999 per season (p = 0.00087), an odds ratio of 0.905 per decade. The predicted home win rate falls from 60.9% in 2004-05 to 56.8% in 2021-22 (Figure 2). A likelihood-ratio test of a straight line against a separate effect for each season gives p = 0.76, so a straight line fits well.
-
-![Figure 2](../figures/fig6_rq1_logistic_trend.png)
-
-*Figure 2. Logistic regression trend in home win rate, with and without 2021-22. Without the last season the line is flatter.*
 
 **But part of the decline comes from 2021-22.** As we found in the EDA, 2021-22 has a Cook's distance of 1.213 in the OLS, well above the cutoff of 0.25. When we drop it, the OLS slope shrinks to -0.00156 per season (p = 0.017). In the logistic model the slope shrinks to -0.00647 and is no longer significant (p = 0.062). So the downward trend is real across all normal seasons, but about a third of the OLS slope depends on one unusual season, and the trend before COVID is weaker.
 
@@ -123,17 +115,42 @@ The problem is the season after. In 2021-22 the fans were back, but the home win
 
 ### RQ3: Where does home-court advantage show up in the stats?
 
-[FROM ZHEXIN: RQ3]
+**Short answer: In normal seasons home teams get more free throw attempts and commit fewer fouls than their opponents, but they take the same number of shots; in no-fan periods both gaps are smaller, but we only have weak evidence of this, and none of the drops is significant after correction.**
+
+**Normal seasons.** For each game we computed home minus away for free throw attempts (FTA), personal fouls (PF) and field goal attempts (FGA), and tested whether the mean is 0 with one-sample t-tests (normal period only, Holm-corrected across six tests). In regular seasons (n = 19,439 games), home teams attempted 1.01 more free throws per game (t = 14.91, Holm p = 2.79e-49) and committed 0.69 fewer fouls (t = -18.66, Holm p = 2.71e-76). The difference in field goal attempts was only 0.04 (t = 0.56, Holm p = 0.57), so we have no evidence that home teams take more shots. The playoffs (n = 1,341 games) show the same pattern with bigger gaps: 2.21 more free throws (t = 8.68, Holm p = 3.27e-17), 1.29 fewer fouls (t = -9.76, Holm p = 3.59e-21), and again no significant difference in shots (0.31, t = 1.26, Holm p = 0.41).
+
+**Without fans.** We compared 2020-21 and the bubble with the normal period using one-sided Welch t-tests, where the alternative is that the home-away gap is smaller. We report the one-sided p-value (p_shrink) and the Holm-corrected one. All eight gaps moved toward zero, but the evidence is weak:
+
+| Game type | Period (n) | Metric | Change in gap | t | p_shrink | Holm p |
+|---|---|---|---|---|---|---|
+| Regular season | 2020-21 (1,080) | FTA | -0.22 | -0.79 | 0.216 | 0.592 |
+| Regular season | 2020-21 (1,080) | PF | +0.36 | 2.35 | 0.0095 | 0.076 |
+| Regular season | Bubble (88) | FTA | -0.99 | -0.92 | 0.181 | 0.592 |
+| Regular season | Bubble (88) | PF | +0.15 | 0.26 | 0.397 | 0.592 |
+| Playoffs | 2020-21 (85) | FTA | -1.57 | -1.62 | 0.054 | 0.379 |
+| Playoffs | 2020-21 (85) | PF | +0.67 | 1.31 | 0.097 | 0.483 |
+| Playoffs | Bubble (83) | FTA | -1.11 | -1.05 | 0.148 | 0.592 |
+| Playoffs | Bubble (83) | PF | +0.82 | 1.51 | 0.067 | 0.402 |
+
+For FTA a negative change means a smaller gap; for PF a positive change means a smaller gap, because home teams normally commit fewer fouls. Only one test is significant before correction: the 2020-21 regular-season foul gap (p_shrink = 0.0095). After Holm correction it is not significant (p = 0.076), and the other seven are not significant either way. Figure 5 shows this for all games in each period: the free throw gap is about 1.09 in normal seasons, 0.79 in 2020-21 and 0.54 in the bubble, and the bubble confidence intervals are very wide and include 0 in both panels. The bubble groups have only 83 to 88 games, so the tests have little power. We therefore have no evidence that the gaps shrank, which is not the same as evidence that they did not change.
+
+![Figure 5](../figures/fig14_Home_Away_Diff_CI.png)
+
+*Figure 5. The home-away free throw and foul gaps are clearly away from 0 in normal seasons, and they are smaller in 2020-21 and the bubble, but the no-fan confidence intervals are wide.*
+
+**Interpretation.** Free throws and fouls are decided by referees' calls, while shot attempts mostly depend on how the teams play. Home teams do not take more shots (FGA), yet they get more free throws and fewer fouls called against them. So part of home-court advantage may show up through referee decisions. But players also affect how many fouls they draw and commit, and we cannot see individual calls. The no-fan results point in the same direction: every gap moved toward zero, which is what we would expect if a crowd pushes referees toward the home team. But only the 2020-21 regular-season foul gap came close to significance, and it did not survive the Holm correction. Studies of soccer found that referees favor the home team less in empty stadiums (Reade, Schreyer and Singleton, 2022). Our NBA results fit that idea, but they are correlational and cannot show that crowds cause the differences. The no-fan periods also changed other things, such as the shortened schedule and, in the bubble, a neutral site.
+
+**Limitations.** Games are not fully independent. The same teams appear in many games, and playoff games come in series between the same two teams. This means our p-values may be too small, especially the borderline ones. Some player data are also missing: NICKNAME is missing in 92.3% of rows, START_POSITION in 51.8% and COMMENT in 100%. We do not use these columns, and FTA, PF and FGA have no missing values. But our team totals are sums of player rows, so any player rows missing from the source would make the totals slightly off, and we could not check this.
 
 ### RQ4: Does home-court advantage differ by team?
 
 **Short answer: the evidence that teams differ in general is weak, but Denver and Utah have a clearly larger home-court advantage than the other 28 teams.**
 
-For each team in each normal season (2004-05 to 2018-19, plus 2021-22) we used the final standings to compute HCA = home win rate − road win rate. This gives 16 seasons for each of the 30 teams, or 480 team-seasons, with an average HCA of 0.181. Figure 5 shows each team's mean HCA.
+For each team in each normal season (2004-05 to 2018-19, plus 2021-22) we used the final standings to compute HCA = home win rate − road win rate. This gives 16 seasons for each of the 30 teams, or 480 team-seasons, with an average HCA of 0.181. Figure 6 shows each team's mean HCA.
 
-![Figure 5](../figures/fig10_mean_hca_by_team.png)
+![Figure 6](../figures/fig10_mean_hca_by_team.png)
 
-*Figure 5. Mean home-court advantage by team over 16 normal seasons. Denver and Utah (orange) are both in the top four, and the dashed line is the league mean (0.181).*
+*Figure 6. Mean home-court advantage by team over 16 normal seasons. Denver and Utah (orange) are both in the top four, and the dashed line is the league mean (0.181).*
 
 **Do teams differ at all?** Our planned one-way ANOVA (30 groups of 16 seasons) gives F = 1.539 and p = 0.0381, so we reject the null hypothesis that all teams have the same mean HCA. But the effect is small: η² = 0.090, so the team explains only about 9% of the variation in HCA. The backup Kruskal-Wallis test gives p = 0.1548 and does not reject.
 
@@ -145,15 +162,15 @@ We follow the ANOVA, because Kruskal-Wallis was only our backup in case the ANOV
 - **Mann-Whitney U test:** p = 0.0145. It does not assume normality.
 - **Team-level permutation test:** one-sided p = 0.0069. The 32 altitude seasons come from only 2 franchises, so they are not independent. This test treats each team as one observation and compares Denver + Utah with all 435 possible pairs of teams.
 
-Figure 5 also shows that Portland (0.241) and Indiana (0.239), both at sea level, are as high as Denver (0.234). So the altitude teams stand out as a group, but a high HCA is not unique to them.
+Figure 6 also shows that Portland (0.241) and Indiana (0.239), both at sea level, are as high as Denver (0.234). So the altitude teams stand out as a group, but a high HCA is not unique to them.
 
 **Why might altitude matter?** Lopez, Matthews and Baumer (2017) estimated each team's home advantage with a different method, Bayesian models built on betting market data that account for team strength. They also found Denver (1st) and Utah (2nd) at the top of the NBA, and they estimated that Denver's home advantage is worth about 1.68 extra wins per season compared with a league-average team. They point out that Denver also has the largest home advantage in the NFL and MLB, and they suggest the reason is that home teams are used to the high altitude. Visiting players are not, so they may tire faster in a fast sport like basketball. The authors call this speculation and do not measure fatigue directly.
 
-**League trend.** Figure 6 shows that the league mean HCA falls from 0.210 in 2004-05 to 0.088 in 2021-22, the lowest value in our data. This is the same decline we found in RQ1.
+**League trend.** Figure 7 shows that the league mean HCA falls from 0.210 in 2004-05 to 0.088 in 2021-22, the lowest value in our data. This is the same decline we found in RQ1.
 
-![Figure 6](../figures/fig12_league_hca_by_season.png)
+![Figure 7](../figures/fig12_league_hca_by_season.png)
 
-*Figure 6. League mean HCA by season. It drifts down over time, and 2021-22 is far below every earlier season.*
+*Figure 7. League mean HCA by season. It drifts down over time, and 2021-22 is far below every earlier season.*
 
 **Limitations.** Each team has only 16 seasons, and one season's HCA is noisy, so the team means are not very precise. More importantly, Denver and Utah are only 2 teams, so we cannot say that altitude causes their larger HCA. Other factors could explain it, such as their arenas, their fans or their style of play, and Portland and Indiana show that a team can reach a similar HCA without altitude.
 
@@ -190,33 +207,31 @@ Figure 5 also shows that Portland (0.241) and Indiana (0.239), both at sea level
 
 ## 10. Work Plan Evaluation
 
-In the proposal we estimated: data cleaning about 5 hours (Wilbur), RQ1 about 4 hours (Wilbur), RQ2 about 6 hours (Amber), RQ3 about 8 hours (Zhexin), RQ4 about 4 hours (Amber), and testing, report and slides about 3 hours each.
+In the proposal we planned the work like this:
 
-| Task | Planned | Actual |
+| Task | Who | Planned time |
 |---|---|---|
-| 1. Data cleaning (Wilbur) | ~5 hrs | [TODO] hrs |
-| 2. RQ1 (Wilbur) | ~4 hrs | [TODO] hrs |
-| 3. RQ2 (planned: Amber; done by Wilbur) | ~6 hrs | [TODO] hrs |
-| 4. RQ3 (Zhexin) | ~8 hrs | [TODO] hrs |
-| 5. RQ4 (Amber) | ~4 hrs | [TODO] hrs |
-| 6. Testing, report and slides (each) | ~3 hrs each | [TODO] hrs |
+| 1. Data cleaning | Wilbur | ~5 hrs |
+| 2. RQ1 | Wilbur | ~4 hrs |
+| 3. RQ2 | Amber | ~6 hrs |
+| 4. RQ3 | Zhexin | ~8 hrs |
+| 5. RQ4 | Amber | ~4 hrs |
+| 6. Testing, report and slides | Everyone | ~3 hrs each |
 
-Our estimates were [TODO: too low / about right] overall. The biggest difference from the plan is who did what. During the EDA stage Wilbur took on more of the work than planned: besides cleaning and RQ1, he also wrote the RQ2 analysis and the follow-up checks in `robustness_checks.py`. For the final stage we rebalanced the work: Zhexin finished the RQ3 tests and wrote the RQ3 results, and Amber wrote the RQ4 results and the impact and limitations section. The Result Validity checks also took longer than we planned, because each failed assumption led to a new test.
+The biggest difference from the plan was how the work was split over time. During the EDA stage Wilbur took on more of the work than planned. For the final stage we rebalanced it: Zhexin wrote the RQ3 results, and Amber wrote the RQ4 results and the impact and limitations section. The part that grew the most compared with the plan was Result Validity. Each assumption check that failed led to a new test (for example the logistic trend, the series-level permutation test and the power analysis), so the analysis ended up much larger than the tests listed in our proposal.
 
 ## 11. Testing
 
 We have six test files with 62 test functions in total, and all of them pass. Each test builds a small hand-made DataFrame (usually 2 to 10 rows) whose correct answer we can work out by hand, runs one of our functions on it, and checks the result with `assert`. None of the tests use the real data, so they run quickly and the expected values do not depend on the Kaggle files.
 
-| Test file | Tests | What it checks |
-|---|---|---|
-| `test_clean.py` | 10 | Loading the CSVs, dropping missing and repeated games, `GAME_TYPE`, `POINT_DIFF`, the `PERIOD` and `BUBBLE` labels (including games on the first and last bubble day), splitting "30-11" records, converting minutes, and the `HOME` flag for players |
-| `test_eda.py` | 5 | The missing-value table, numeric summaries, and home win rates by season and by period |
-| `test_validity_checks.py` | 13 | Binomial tests, lag-1 autocorrelation, the OLS trend and its checks, z-tests, Welch's t-tests and permutation tests |
-| `test_robustness_checks.py` | 17 | The logistic trend, series IDs and series-level permutation tests, Holm and Bonferroni corrections, power and sample-size calculations, and the 2020-21 checks |
-| `test_eda_ranking.py` | 11 | Final standings, HCA, unusual game counts, merging team names, team residuals, eta squared, and the team-pair permutation test |
-| `eda_details_test.py` | 6 | Adding up player stats by team, home-minus-away differences, the one-sample and Welch tests, confidence intervals, and the direction of the one-sided `p_shrink` test |
+- `test_clean.py` (10 tests): loading the CSVs, dropping missing and repeated games, `GAME_TYPE`, `POINT_DIFF`, the `PERIOD` and `BUBBLE` labels (including games on the first and last bubble day), splitting "30-11" records, converting minutes, and the `HOME` flag for players.
+- `test_eda.py` (5 tests): the missing-value table, numeric summaries, and home win rates by season and by period.
+- `test_validity_checks.py` (13 tests): binomial tests, lag-1 autocorrelation, the OLS trend and its checks, z-tests, Welch's t-tests and permutation tests.
+- `test_robustness_checks.py` (17 tests): the logistic trend, series IDs and series-level permutation tests, Holm and Bonferroni corrections, power and sample-size calculations, and the 2020-21 checks.
+- `test_eda_ranking.py` (11 tests): final standings, HCA, unusual game counts, merging team names, team residuals, eta squared, and the team-pair permutation test.
+- `eda_details_test.py` (6 tests): adding up player stats by team, home-minus-away differences, the one-sample and Welch tests, confidence intervals, and the direction of the one-sided `p_shrink` test.
 
-We trust these tests for three reasons. First, the expected values are worked out by hand, not copied from the function's output. For example, in `test_clean.py` a game dated 2020-07-30 must be labeled `bubble` and a game dated 2020-10-12 must not, and in `test_validity_checks.py` a season with 3 home wins in 4 games must give a win rate of 0.75. Second, the test data includes edge cases on purpose, such as repeated rows, missing values, games right on the bubble boundaries, and a team with a different number of games. Third, for the statistical functions we check our output against a formula we can compute by hand. For example, in `test_robustness_checks.py` a 2020-21 season with 1 home win in 4 games against a 2018-19 season with 3 in 4 must give z = -√2 in the two-proportion z-test. We also added `test_shrink_direction` after we found that the one-sided test for fouls was pointing the wrong way (home teams commit fewer fouls, so that gap is negative and "shrinking" means getting larger), so this bug cannot come back without a test failing.
+We trust these tests because the expected values are worked out by hand, not copied from the function's output, and because the test data includes edge cases on purpose, such as repeated rows, missing values and games right on the bubble boundaries. For example, a game dated 2020-07-30 must be labeled `bubble` and one dated 2020-10-12 must not, and a 2020-21 season with 1 home win in 4 games against a 2018-19 season with 3 in 4 must give z = -√2. We added `test_shrink_direction` after we found that the one-sided test for fouls was pointing the wrong way (home teams commit fewer fouls, so "shrinking" means getting larger), so this bug cannot come back without a test failing.
 
 We also run `flake8` on every script, and it reports no problems.
 
@@ -238,10 +253,10 @@ We also run `flake8` on every script, and it reports no problems.
 
 **Other sources**
 
-- [TODO: sources from Zhexin's RQ3 section]
+- Reade, J. J., Schreyer, D., & Singleton, C. (2022). *Eliminating supportive crowds reduces referee bias.* Economic Inquiry, 60(3), 1416-1436. https://ideas.repec.org/a/bla/ecinqu/v60y2022i3p1416-1436.html
 - Lopez, M. J., Matthews, G. J., & Baumer, B. S. (2017). *How often does the best team win? A unified approach to understanding randomness in North American sport.* arXiv:1701.05976 (submitted to *The Annals of Applied Statistics*). https://arxiv.org/abs/1701.05976
 
-**Collaboration.** We used Claude Code, an AI coding assistant, in three ways. We used it to help debug our code when we got errors or wrong results. When we did not know how to write something, such as a permutation test that shuffles whole series or a power analysis in statsmodels, we asked it to explain the idea and how the library works. We also used it to help draft a first version of this report, which we then checked and edited. The research questions and the methods were our own, from our proposal. We checked the results ourselves using our tests on small hand-made data, and every number in this report comes from the output files our scripts write to `results/`.
+**Collaboration.** We used Claude Code, an AI coding assistant, in three ways. We used it to help debug our code when we got errors or wrong results. When we did not know how to write something, we asked it to explain the idea and how the library works. We also used it to help draft a first version of this report, which we then checked and edited. The research questions and the methods were our own, from our proposal. We checked the results ourselves using our tests on small hand-made data, and every number in this report comes from the output files our scripts write to `results/`.
 
 ## Appendix: Other Figures
 
@@ -271,4 +286,14 @@ These figures are produced by our scripts but are not discussed in the main text
 
 *Figure A6. Q-Q plot of the 480 HCA residuals (HCA minus team mean), used to check the normality assumption of the RQ4 ANOVA.*
 
-[TODO: add any RQ3 figures (fig7, fig8, fig9, fig14) that the RQ3 section does not use]
+![Figure A7](../figures/fig7_Home_Away_FTA_Diff.png)
+
+*Figure A7. Mean home-minus-away free throw attempts by period, with 95% confidence intervals.*
+
+![Figure A8](../figures/fig8_Home_Away_FTA_Dist.png)
+
+*Figure A8. Distribution of the home-minus-away free throw difference in each period.*
+
+![Figure A9](../figures/fig9_FTA_Histogram.png)
+
+*Figure A9. Distribution of the home-minus-away free throw difference over all games.*

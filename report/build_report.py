@@ -8,7 +8,8 @@ figures scaled to the text width without changing their shape.
 
 It understands the small subset of Markdown the report uses: # and ##
 and ### headings, paragraphs, "- " bullets, "1. " numbered lists, pipe
-tables, images on their own line (![alt](path)), and **bold**, *italic*
+tables, images on their own line (![alt](path)), two images on one
+line (shown side by side), and **bold**, *italic*
 and `code` inside a line. Run it from the project folder:
 
     python report/build_report.py
@@ -43,11 +44,14 @@ LINE_SPACING = 1.15
 MARGIN_IN = 1.0
 PAGE_W_IN = 8.5
 TEXT_W_IN = PAGE_W_IN - 2 * MARGIN_IN
-MAX_IMAGE_H_IN = 4.2
+MAX_IMAGE_H_IN = 3.1
+MAX_IMAGE_W_IN = 5.8
 HEADING_SIZES = {0: 18, 1: 14, 2: 12}
 HEADING_COLOR = RGBColor(0x1F, 0x3A, 0x5F)
 
 IMAGE_RE = re.compile(r"^!\[(.*)\]\((.+)\)\s*$")
+PAIR_RE = re.compile(r"^!\[.*?\]\((.+?)\)\s+!\[.*?\]\((.+?)\)\s*$")
+PAIR_W_IN = 3.15
 NUMBERED_RE = re.compile(r"^\d+\.\s+")
 INLINE_RE = re.compile(r"(\*\*.+?\*\*|`.+?`|\*.+?\*)")
 
@@ -64,7 +68,7 @@ def set_base_style(doc):
     fmt = normal.paragraph_format
     fmt.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
     fmt.line_spacing = LINE_SPACING
-    fmt.space_after = Pt(6)
+    fmt.space_after = Pt(4)
     for style_name in ["List Bullet", "List Number"]:
         style = doc.styles[style_name]
         style.font.size = Pt(BODY_SIZE)
@@ -110,7 +114,7 @@ def add_inline(paragraph, text, size=None, italic=False):
         emph = (not bold and part.startswith("*") and part.endswith("*")
                 and len(part) > 2)
         if bold:
-            part = part[2:-2]
+            part = part[2:-2].replace("`", "")
         elif code or emph:
             part = part[1:-1]
         run = paragraph.add_run(part)
@@ -125,29 +129,32 @@ def add_inline(paragraph, text, size=None, italic=False):
 def add_heading(doc, text, level):
     """
     Adds a heading at level 0 (report title), 1 (numbered section) or
-    2 (subsection) in a dark blue bold font.
+    2 (subsection) in a dark blue bold font. The appendix heading starts
+    a new page.
     """
     heading = doc.add_heading(level=max(level, 1))
     run = heading.add_run(text)
     run.font.size = Pt(HEADING_SIZES[level])
     run.font.color.rgb = HEADING_COLOR
     run.font.name = FONT
-    heading.paragraph_format.space_before = Pt(14 if level < 2 else 10)
-    heading.paragraph_format.space_after = Pt(6)
+    heading.paragraph_format.space_before = Pt(10 if level < 2 else 8)
+    heading.paragraph_format.space_after = Pt(4)
     heading.paragraph_format.keep_with_next = True
     if level == 0:
         heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    if text.startswith("Appendix"):
+        heading.paragraph_format.page_break_before = True
 
 
 def image_width(path):
     """
-    Returns the width in inches to show the image at path: the full text
-    width, unless that would make it taller than MAX_IMAGE_H_IN. Only
+    Returns the width in inches to show the image at path:
+    MAX_IMAGE_W_IN, unless that would make it taller than MAX_IMAGE_H_IN. Only
     the width is set, so Word keeps the original aspect ratio.
     """
     with Image.open(path) as img:
         w, h = img.size
-    return min(TEXT_W_IN, MAX_IMAGE_H_IN * w / h)
+    return min(MAX_IMAGE_W_IN, MAX_IMAGE_H_IN * w / h)
 
 
 def add_image(doc, md_path):
@@ -161,6 +168,22 @@ def add_image(doc, md_path):
     paragraph.paragraph_format.keep_with_next = True
     paragraph.paragraph_format.space_before = Pt(6)
     paragraph.add_run().add_picture(path, width=Inches(image_width(path)))
+
+
+def add_image_pair(doc, left, right):
+    """
+    Adds two images (paths relative to the report folder) side by side in
+    a borderless two-column table, each PAIR_W_IN wide, keeping their
+    aspect ratios.
+    """
+    table = doc.add_table(rows=1, cols=2)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for cell, md_path in zip(table.rows[0].cells, [left, right]):
+        path = os.path.normpath(os.path.join(REPORT_DIR, md_path))
+        paragraph = cell.paragraphs[0]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        paragraph.paragraph_format.keep_with_next = True
+        paragraph.add_run().add_picture(path, width=Inches(PAIR_W_IN))
 
 
 def add_table(doc, lines):
@@ -215,13 +238,16 @@ def build(md_text):
                 block.append(lines[i])
                 i += 1
             add_table(doc, block)
+        elif PAIR_RE.match(line):
+            add_image_pair(doc, *PAIR_RE.match(line).groups())
+            i += 1
         elif IMAGE_RE.match(line):
             add_image(doc, IMAGE_RE.match(line).group(2))
             i += 1
         elif is_caption(line):
             paragraph = doc.add_paragraph()
             paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            paragraph.paragraph_format.space_after = Pt(12)
+            paragraph.paragraph_format.space_after = Pt(8)
             add_inline(paragraph, line[1:-1], size=CAPTION_SIZE,
                        italic=True)
             i += 1
